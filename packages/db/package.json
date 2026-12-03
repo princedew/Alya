@@ -1,0 +1,10 @@
+{
+  "name": "@voice-agent/db", "version": "0.1.0", "private": true, "type": "module",
+  "exports": { ".": "./src/index.ts", "./schema": "./src/schema.ts" },
+  "scripts": {
+    "build": "tsc -p tsconfig.json", "check-types": "tsc --noEmit -p tsconfig.json",
+    "db:generate": "drizzle-kit generate", "db:migrate": "drizzle-kit migrate"
+  },
+  "dependencies": { "@neondatabase/serverless": "^1.0.2", "drizzle-orm": "^0.44.2" },
+  "devDependencies": { "@types/node": "^26.4.1", "dotenv": "^16.4.7", "drizzle-kit": "^0.31.4" }
+}

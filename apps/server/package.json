@@ -1,28 +1,9 @@
 {
-  "name": "server",
-  "version": "1.0.0",
-  "description": "",
-  "main": "main.tsx",
-  "keywords": [],
-  "author": "",
-  "license": "ISC",
-  "type": "module",
-   "scripts": {
-    "setup:sip": "node src/setup-sip.js",
-    "agent": "node src/agent.js"
-  },
+  "name": "@voice-agent/server", "version": "0.1.0", "private": true, "type": "module",
+  "scripts": { "dev": "bun --env-file=../../.env --watch src/main.ts", "build": "tsc -p tsconfig.json", "start": "bun --env-file=../../.env dist/main.js", "check-types": "tsc --noEmit -p tsconfig.json" },
   "dependencies": {
-    "express": "^5.3.0",
-    "@livekit/agents": "^1.5.0",
-    "@livekit/agents-plugin-openai": "^1.0.0",
-    "dotenv": "^16.4.7",
-    "livekit-server-sdk": "^2.15.0",
-    "zod": "^4.0.0"
+    "@voice-agent/db": "workspace:*", "@grpc/grpc-js": "^1.13.4",
+    "express": "^5.3.0", "livekit-server-sdk": "^2.15.0", "zod": "^4.0.0"
   },
-  "devDependencies": {
-    "@types/express": "^5.0.6",
-    "@types/node": "^26.4.1",
-    "tsx": "^4.23.15",
-    "typescript": "^7.0.2"
-  }
+  "devDependencies": { "@types/express": "^5.0.6", "@types/node": "^26.4.1" }
 }

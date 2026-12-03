@@ -1,0 +1,6 @@
+{
+  "name": "@voice-agent/orchestrator", "version": "0.1.0", "private": true, "type": "module",
+  "scripts": { "dev": "bun --env-file=../../.env --watch src/main.ts", "build": "tsc -p tsconfig.json", "start": "bun --env-file=../../.env dist/main.js", "check-types": "tsc --noEmit -p tsconfig.json" },
+  "dependencies": { "@voice-agent/db": "workspace:*", "@grpc/grpc-js": "^1.13.4", "ws": "^8.18.3", "zod": "^4.0.0" },
+  "devDependencies": { "@types/node": "^26.4.1", "@types/ws": "^8.18.1" }
+}
