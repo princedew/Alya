@@ -29,6 +29,7 @@
       "dependencies": {
         "@grpc/grpc-js": "^1.13.4",
         "@voice-agent/db": "workspace:*",
+        "@voice-agent/grpc-contract": "workspace:*",
         "ws": "^8.18.3",
         "zod": "^4.0.0",
       },
@@ -43,6 +44,8 @@
       "dependencies": {
         "@grpc/grpc-js": "^1.13.4",
         "@voice-agent/db": "workspace:*",
+        "@voice-agent/grpc-contract": "workspace:*",
+        "drizzle-orm": "^0.44.2",
         "express": "^5.3.0",
         "livekit-server-sdk": "^2.15.0",
         "zod": "^4.0.0",
@@ -80,6 +83,16 @@
         "eslint-plugin-react-hooks": "7.1.1",
         "eslint-plugin-turbo": "2.10.12",
         "globals": "17.12.0",
+      },
+    },
+    "packages/grpc-contract": {
+      "name": "@voice-agent/grpc-contract",
+      "version": "0.1.0",
+      "dependencies": {
+        "protobufjs": "^7.6.6",
+      },
+      "devDependencies": {
+        "@types/node": "^26.4.1",
       },
     },
     "packages/typescript-config": {
@@ -533,6 +546,8 @@
     "@voice-agent/agent-worker": ["@voice-agent/agent-worker@workspace:apps/agent-worker"],
 
     "@voice-agent/db": ["@voice-agent/db@workspace:packages/db"],
+
+    "@voice-agent/grpc-contract": ["@voice-agent/grpc-contract@workspace:packages/grpc-contract"],
 
     "@voice-agent/orchestrator": ["@voice-agent/orchestrator@workspace:apps/orchestrator"],
 
