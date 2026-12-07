@@ -5,11 +5,11 @@ Fresh Bun/Turborepo starter for the architecture in [`z.plan.md`](./z.plan.md).
 ## Apps
 
 - `apps/server`: Express API, conversation lifecycle, LiveKit room setup, and gRPC client.
-- `apps/orchestrator`: gRPC API, WebSocket worker registry, scheduling, and job state.
-- `apps/agent-worker`: WebSocket worker client and LiveKit `AgentSession`.
+- `apps/orchestrator`: gRPC API and worker stream, scheduling, and PostgreSQL job state.
+- `apps/agent-worker`: gRPC worker client and LiveKit voice sessions.
 - `packages/db`: Drizzle schema, Neon connection helper, and migration config.
 
-The server implements the conversation lifecycle. The orchestrator exposes the three gRPC methods as documented `UNIMPLEMENTED` stubs; worker scheduling and execution remain to be built.
+The server implements the conversation lifecycle. The orchestrator assigns jobs and tracks worker capacity. Each worker connects to the orchestrator, joins its assigned LiveKit room, and runs an `AgentSession` with OpenAI STT, LLM, and TTS.
 
 ## Start
 
@@ -28,4 +28,6 @@ Set `AUTH_JWT_SECRET` to at least 32 characters. Protected routes accept an HS25
 | `GET /conversations/:id/status` | Get conversation and orchestrator job status. |
 | `DELETE /conversations/:id` | Cancel the job, end the conversation, and delete the LiveKit room. |
 
-The server connects to `ORCHESTRATOR_GRPC_ADDRESS` (default `localhost:50051`). Both apps use the protobuf gRPC contract in `packages/grpc-contract/proto/agent_jobs.proto`. Until the orchestrator handlers are implemented, the start, status, and end flows that call them return HTTP 503.
+The server connects to `ORCHESTRATOR_GRPC_ADDRESS` (default `localhost:50051`). Set the same `ORCHESTRATOR_WORKER_TOKEN` on the orchestrator and workers. Give each worker a stable `WORKER_ID` UUID. The worker registers over `WorkerControl.Connect`, sends a heartbeat every five seconds, and reports job progress on that stream. It reconnects if the stream drops. After 25 seconds without the orchestrator, it closes its sessions and exits so it cannot outlive their leases. Apply the generated database migration before starting the services.
+
+The worker reads the companion's `systemPrompt`, name, communication style, nature, and `voiceConfig` from PostgreSQL. Supported `voiceConfig` keys are `voice`, `sttModel`, `llmModel`, and `ttsModel`. Model defaults and the OpenAI key are set through the environment variables in `.env.example`.
