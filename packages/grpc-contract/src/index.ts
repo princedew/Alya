@@ -23,14 +23,22 @@ export interface GetJobStatusRequest { conversationId: string }
 export interface GetJobStatusResponse { jobId: string; status: JobStatus; workerId?: string; error?: string }
 export interface CancelAgentJobRequest { conversationId: string }
 export interface CancelAgentJobResponse { jobId: string; status: JobStatus }
+export interface WorkerMessage {
+  workerId: string; token?: string; maxConcurrentJobs?: number; type: string;
+  jobId?: string; error?: string; activeJobIds?: string[]; cpuUsage?: number; ramUsage?: number;
+}
+export interface OrchestratorMessage {
+  type: string; jobId?: string; conversationId?: string; roomName?: string;
+  companionId?: string; error?: string;
+}
 
 const protoPath = fileURLToPath(new URL("../proto/agent_jobs.proto", import.meta.url));
 const root = protobuf.parse(readFileSync(protoPath, "utf8")).root;
 
-interface UnaryMethod {
+interface Method {
   path: string;
-  requestStream: false;
-  responseStream: false;
+  requestStream: boolean;
+  responseStream: boolean;
   requestSerialize(value: object): Buffer;
   requestDeserialize(buffer: Buffer): unknown;
   responseSerialize(value: object): Buffer;
@@ -56,7 +64,7 @@ function codec(typeName: string) {
   };
 }
 
-function method(name: string): UnaryMethod {
+function method(name: string): Method {
   const request = codec(`${name}Request`);
   const response = codec(`${name}Response`);
   return {
@@ -70,9 +78,20 @@ function method(name: string): UnaryMethod {
   };
 }
 
-export const agentJobsService: Record<"StartAgentJob" | "GetJobStatus" | "CancelAgentJob", UnaryMethod> = {
+export const agentJobsService: Record<"StartAgentJob" | "GetJobStatus" | "CancelAgentJob", Method> = {
   StartAgentJob: method("StartAgentJob"),
   GetJobStatus: method("GetJobStatus"),
   CancelAgentJob: method("CancelAgentJob"),
+};
+
+const workerRequest = codec("WorkerMessage");
+const workerResponse = codec("OrchestratorMessage");
+export const workerControlService: Record<"Connect", Method> = {
+  Connect: {
+    path: "/voiceagent.orchestrator.v1.WorkerControl/Connect",
+    requestStream: true, responseStream: true,
+    requestSerialize: workerRequest.serialize, requestDeserialize: workerRequest.deserialize,
+    responseSerialize: workerResponse.serialize, responseDeserialize: workerResponse.deserialize,
+  },
 };
 

@@ -8,6 +8,7 @@ import {
   integer,
   index,
   pgEnum,
+  uniqueIndex,
 } from "drizzle-orm/pg-core";
 
 export const users = pgTable("users", {
@@ -174,3 +175,20 @@ export const worker = pgTable(
     index("worker_status_idx").on(table.status),
   ]
 );
+
+export const agentJobStatus = pgEnum("agent_job_status", [
+  "PENDING", "ASSIGNED", "STARTING", "READY", "COMPLETED", "FAILED", "CANCELLED",
+]);
+
+export const agentJob = pgTable("agent_job", {
+  id: uuid("id").defaultRandom().primaryKey(),
+  conversationId: uuid("conversation_id").notNull().references(() => conversation.id),
+  workerId: uuid("worker_id").references(() => worker.id),
+  roomName: text("room_name").notNull(),
+  companionId: uuid("companion_id").notNull().references(() => companion.id),
+  status: agentJobStatus("status").default("PENDING").notNull(),
+  error: text("error"),
+  leaseExpiresAt: timestamp("lease_expires_at"),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+  updatedAt: timestamp("updated_at").defaultNow().notNull().$onUpdate(() => new Date()),
+}, (table) => [uniqueIndex("agent_job_conversation_id_idx").on(table.conversationId), index("agent_job_worker_id_idx").on(table.workerId)]);
