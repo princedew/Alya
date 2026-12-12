@@ -5,11 +5,13 @@ import { companion } from "@voice-agent/db/schema";
 import type { OrchestratorMessage, WorkerMessage } from "@voice-agent/grpc-contract";
 import { eq } from "drizzle-orm";
 import { createAgentSession } from "../agent/session.js";
+import { observeSession } from "../agent/observe.js";
+import { activeConversations, audioDisconnects, captureError, conversationCost, conversationDuration, conversations, log, timeDatabaseOperation, workerCapacity, workerSessions } from "@voice-agent/monitoring";
 import { config } from "../config.js";
-import { connectToLiveKitRoom } from "../livekit/room.js";
+import { connectToLiveKitRoom, deleteLiveKitRoom } from "../livekit/room.js";
 
 const db = createDb(config.DATABASE_URL);
-type Dispatch = Required<Pick<OrchestratorMessage, "jobId" | "conversationId" | "roomName" | "companionId">>;
+type Dispatch = Required<Pick<OrchestratorMessage, "jobId" | "conversationId" | "roomName" | "companionId">> & Pick<OrchestratorMessage, "traceparent" | "tracestate">;
 type Finish = { type: "COMPLETED" | "CANCELLED" | "FAILED"; error?: string };
 type RunningJob = { dispatch: Dispatch; abort: AbortController; task: Promise<void>; finish?: Finish; room?: Room; session?: AgentSession };
 
@@ -42,9 +44,12 @@ export class JobRunner {
       this.report({ type: "REJECTED", jobId, error: this.draining ? "Worker draining" : "Worker at capacity" });
       return;
     }
-    const dispatch: Dispatch = { jobId, conversationId, roomName, companionId };
+    const dispatch: Dispatch = { jobId, conversationId, roomName, companionId, traceparent: message.traceparent, tracestate: message.tracestate };
     const job: RunningJob = { dispatch, abort: new AbortController(), task: Promise.resolve() };
     this.jobs.set(jobId, job);
+    workerCapacity.set(config.WORKER_MAX_CONCURRENT_JOBS);
+    workerSessions.set(this.jobs.size);
+    activeConversations.inc();
     this.report({ type: "ACCEPTED", jobId });
     job.task = this.run(job);
   }
@@ -67,10 +72,12 @@ export class JobRunner {
   }
 
   private async run(job: RunningJob): Promise<void> {
-    const { jobId, companionId, roomName } = job.dispatch;
+    const { jobId, companionId, roomName, conversationId } = job.dispatch;
+    const started = performance.now();
+    let costUsd = 0;
     let session: ReturnType<typeof createAgentSession>["session"] | undefined;
     try {
-      const [record] = await db.select().from(companion).where(eq(companion.id, companionId)).limit(1);
+      const [record] = await timeDatabaseOperation("worker.companion_lookup", () => db.select().from(companion).where(eq(companion.id, companionId)).limit(1));
       if (!record) throw new Error(`Companion ${companionId} not found`);
       if (job.abort.signal.aborted) return;
       const room = await connectToLiveKitRoom(roomName, jobId);
@@ -78,6 +85,11 @@ export class JobRunner {
       if (job.abort.signal.aborted) return;
       const created = createAgentSession(record);
       session = created.session;
+      observeSession(session, conversationId, (amount) => { costUsd += amount; },
+        { traceparent: job.dispatch.traceparent ?? "", tracestate: job.dispatch.tracestate ?? "" },
+        { stt: record.voiceConfig.sttModel ?? config.GEMINI_STT_MODEL,
+          llm: record.voiceConfig.llmModel?.startsWith("gemini-") ? record.voiceConfig.llmModel : config.GEMINI_LLM_MODEL,
+          tts: record.voiceConfig.ttsModel ?? config.GEMINI_TTS_MODEL });
       job.session = session;
       let hadParticipant = room.remoteParticipants.size > 0;
       room.on(RoomEvent.ParticipantConnected, () => { hadParticipant = true; });
@@ -86,6 +98,7 @@ export class JobRunner {
           void this.stopJob(jobId, { type: "COMPLETED" });
       });
       room.on(RoomEvent.Disconnected, () => {
+        if (!job.abort.signal.aborted) { audioDisconnects.inc(); captureError(new Error("RoomDisconnected"), "audio.room.disconnected"); }
         if (!job.abort.signal.aborted) void this.stopJob(jobId, { type: "FAILED", error: "LiveKit room disconnected" });
       });
       session.on(AgentSessionEventTypes.Error, (event) => {
@@ -100,11 +113,22 @@ export class JobRunner {
       this.report({ type: "READY", jobId });
       await new Promise<void>((resolve) => job.abort.signal.addEventListener("abort", () => resolve(), { once: true }));
     } catch (error) {
+      captureError(error, "worker.job.failed");
       if (!job.finish) job.finish = { type: "FAILED", error: errorMessage(error) };
     } finally {
-      try { await session?.close(); } catch (error) { console.error(`Session cleanup failed for ${jobId}`, error); }
-      try { await job.room?.disconnect(); } catch (error) { console.error(`Room cleanup failed for ${jobId}`, error); }
+      try { await session?.close(); } catch (error) { log("error", "worker.session.cleanup_failed", { error }); }
+      try { await job.room?.disconnect(); } catch (error) { log("error", "worker.room.cleanup_failed", { error }); }
+      if (job.finish?.type !== "CANCELLED") {
+        try { await deleteLiveKitRoom(roomName); }
+        catch (error) { log("error", "worker.room.delete_failed", { error }); }
+      }
       this.jobs.delete(jobId);
+      workerSessions.set(this.jobs.size);
+      activeConversations.dec();
+      const outcome = job.finish?.type === "FAILED" ? "failed" : job.finish?.type === "CANCELLED" ? "interrupted" : "completed";
+      conversations.inc({ outcome });
+      conversationDuration.observe((performance.now() - started) / 1000);
+      if (costUsd > 0) conversationCost.observe(costUsd);
       this.report({ jobId, ...(job.finish ?? { type: "COMPLETED" }) });
     }
   }

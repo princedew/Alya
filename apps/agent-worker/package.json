@@ -1,6 +1,27 @@
 {
-  "name": "@voice-agent/agent-worker", "version": "0.1.0", "private": true, "type": "module",
-  "scripts": { "dev": "bun --env-file=../../.env --watch src/main.ts", "build": "tsc -p tsconfig.json", "start": "bun --env-file=../../.env dist/main.js", "check-types": "tsc --noEmit -p tsconfig.json" },
-  "dependencies": { "@voice-agent/db": "workspace:*", "@voice-agent/grpc-contract": "workspace:*", "@grpc/grpc-js": "^1.13.4", "@livekit/agents": "^1.5.0", "@livekit/agents-plugin-openai": "^1.0.0", "@livekit/rtc-node": "^1.2.2", "livekit-server-sdk": "^2.20.0", "drizzle-orm": "^0.44.2", "zod": "^4.0.0" },
-  "devDependencies": { "@types/node": "^26.4.1" }
+  "name": "@voice-agent/agent-worker",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "bun --env-file=../../.env --watch src/main.ts",
+    "build": "tsc -p tsconfig.json",
+    "start": "bun --env-file=../../.env dist/main.js",
+    "check-types": "tsc --noEmit -p tsconfig.json"
+  },
+  "dependencies": {
+    "@grpc/grpc-js": "^1.13.4",
+    "@livekit/agents": "^1.5.0",
+    "@livekit/agents-plugin-google": "^1.11.1",
+    "@livekit/rtc-node": "^1.2.2",
+    "@voice-agent/db": "workspace:*",
+    "@voice-agent/grpc-contract": "workspace:*",
+    "@voice-agent/monitoring": "workspace:*",
+    "drizzle-orm": "^0.44.2",
+    "livekit-server-sdk": "^2.20.0",
+    "zod": "^4.0.0"
+  },
+  "devDependencies": {
+    "@types/node": "^26.4.1"
+  }
 }

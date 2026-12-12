@@ -1,6 +1,15 @@
 import { Room } from "@livekit/rtc-node";
-import { AccessToken } from "livekit-server-sdk";
+import { AccessToken, RoomServiceClient } from "livekit-server-sdk";
 import { config } from "../config.js";
+
+const rooms = new RoomServiceClient(
+  config.LIVEKIT_URL.replace(/^wss:/, "https:").replace(/^ws:/, "http:"),
+  config.LIVEKIT_API_KEY, config.LIVEKIT_API_SECRET,
+);
+
+export async function deleteLiveKitRoom(roomName: string): Promise<void> {
+  await rooms.deleteRoom(roomName);
+}
 
 export async function connectToLiveKitRoom(roomName: string, jobId: string): Promise<Room> {
   const token = new AccessToken(config.LIVEKIT_API_KEY, config.LIVEKIT_API_SECRET, {

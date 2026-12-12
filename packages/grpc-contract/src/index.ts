@@ -26,10 +26,11 @@ export interface CancelAgentJobResponse { jobId: string; status: JobStatus }
 export interface WorkerMessage {
   workerId: string; token?: string; maxConcurrentJobs?: number; type: string;
   jobId?: string; error?: string; activeJobIds?: string[]; cpuUsage?: number; ramUsage?: number;
+  reportId?: string;
 }
 export interface OrchestratorMessage {
   type: string; jobId?: string; conversationId?: string; roomName?: string;
-  companionId?: string; error?: string;
+  companionId?: string; error?: string; reportId?: string; traceparent?: string; tracestate?: string;
 }
 
 const protoPath = fileURLToPath(new URL("../proto/agent_jobs.proto", import.meta.url));

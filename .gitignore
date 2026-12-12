@@ -4,6 +4,5 @@ dist/
 .env
 .env.*
 !.env.example
-
-z*
-!z.pending.md
+worker-reports-*.json
+z.info.md-files/

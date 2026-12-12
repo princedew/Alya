@@ -1,4 +1,5 @@
 import * as grpc from "@grpc/grpc-js";
+import { readFileSync } from "node:fs";
 import {
   agentJobsService,
   JobStatus,
@@ -11,9 +12,15 @@ import {
 } from "@voice-agent/grpc-contract";
 import { z } from "zod";
 import { config } from "../config.js";
+import { injectContext, withSpan } from "@voice-agent/monitoring";
 
 const AgentJobsClient = grpc.makeGenericClientConstructor(agentJobsService, "AgentJobs");
-const client = new AgentJobsClient(config.ORCHESTRATOR_GRPC_ADDRESS, grpc.credentials.createInsecure());
+const credentials = config.ORCHESTRATOR_GRPC_CA_FILE
+  ? grpc.credentials.createSsl(readFileSync(config.ORCHESTRATOR_GRPC_CA_FILE))
+  : grpc.credentials.createInsecure();
+if (!config.ORCHESTRATOR_GRPC_CA_FILE && !/^(localhost|127\.0\.0\.1|\[::1\]):\d+$/.test(config.ORCHESTRATOR_GRPC_ADDRESS))
+  throw new Error("Remote orchestrator connections require ORCHESTRATOR_GRPC_CA_FILE");
+const client = new AgentJobsClient(config.ORCHESTRATOR_GRPC_ADDRESS, credentials);
 const statusSchema = z.enum(JobStatus);
 const startResponseSchema = z.object({ jobId: z.uuid(), status: statusSchema });
 const statusResponseSchema = z.object({ jobId: z.uuid(), status: statusSchema, workerId: z.uuid().optional(), error: z.string().optional() });
@@ -34,7 +41,7 @@ function unary<Request extends object, Response>(
         return parsed.data;
       },
       request,
-      new grpc.Metadata(),
+      (() => { const metadata = new grpc.Metadata(); metadata.set("authorization", `Bearer ${config.ORCHESTRATOR_SERVER_TOKEN}`); for (const [key, value] of Object.entries(injectContext({}))) metadata.set(key, value); return metadata; })(),
       { deadline: Date.now() + 5000 },
       (error, response) => {
         if (error) reject(error);
@@ -46,7 +53,7 @@ function unary<Request extends object, Response>(
 }
 
 export const startAgentJob = (request: StartAgentJobRequest): Promise<StartAgentJobResponse> =>
-  unary(agentJobsService.StartAgentJob, request, startResponseSchema);
+  withSpan("agent.job.request", () => unary(agentJobsService.StartAgentJob, request, startResponseSchema));
 export const getAgentJobStatus = (request: GetJobStatusRequest): Promise<GetJobStatusResponse> =>
   unary(agentJobsService.GetJobStatus, request, statusResponseSchema);
 export const cancelAgentJob = (request: CancelAgentJobRequest): Promise<CancelAgentJobResponse> =>

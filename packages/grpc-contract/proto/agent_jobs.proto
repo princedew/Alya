@@ -22,6 +22,7 @@ message WorkerMessage {
   repeated string active_job_ids = 7;
   int32 cpu_usage = 8;
   int32 ram_usage = 9;
+  string report_id = 10;
 }
 
 message OrchestratorMessage {
@@ -31,6 +32,9 @@ message OrchestratorMessage {
   string room_name = 4;
   string companion_id = 5;
   string error = 6;
+  string report_id = 7;
+  string traceparent = 8;
+  string tracestate = 9;
 }
 
 enum JobStatus {

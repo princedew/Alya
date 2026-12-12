@@ -1,22 +1,27 @@
 import { Agent, AgentSession } from "@livekit/agents";
-import * as openai from "@livekit/agents-plugin-openai";
+import * as google from "@livekit/agents-plugin-google";
 import type { companion } from "@voice-agent/db/schema";
-import { z } from "zod";
 import { config } from "../config.js";
 
 type Companion = typeof companion.$inferSelect;
+const legacyVoices: Record<string, string> = {
+  alloy: "Kore", ash: "Charon", ballad: "Aoede", coral: "Puck", echo: "Iapetus",
+  fable: "Leda", nova: "Zephyr", onyx: "Orus", sage: "Kore", shimmer: "Aoede",
+};
 
 export function createAgentSession(companionRecord: Companion): { agent: Agent; session: AgentSession } {
   const instructions = [companionRecord.systemPrompt, `Your name is ${companionRecord.name}.`,
     `Communication style: ${companionRecord.communicationStyle}.`, companionRecord.nature].join("\n\n");
-  const voice = z.enum(["alloy", "ash", "ballad", "coral", "echo", "fable", "nova", "onyx", "sage", "shimmer"])
-    .parse(companionRecord.voiceConfig.voice ?? config.OPENAI_TTS_VOICE);
+  const requestedVoice = companionRecord.voiceConfig.voice ?? config.GEMINI_TTS_VOICE;
+  const voice = legacyVoices[requestedVoice] ?? requestedVoice;
+  const requestedModel = companionRecord.voiceConfig.llmModel;
+  const geminiModel = requestedModel?.startsWith("gemini-") ? requestedModel : config.GEMINI_LLM_MODEL;
   const agent = new Agent({ instructions });
   const session = new AgentSession({
-    stt: new openai.STT({ apiKey: config.OPENAI_API_KEY, model: companionRecord.voiceConfig.sttModel ?? config.OPENAI_STT_MODEL }),
-    llm: new openai.LLM({ apiKey: config.OPENAI_API_KEY, model: companionRecord.voiceConfig.llmModel ?? config.OPENAI_LLM_MODEL }),
-    tts: new openai.TTS({ apiKey: config.OPENAI_API_KEY, model: companionRecord.voiceConfig.ttsModel ?? config.OPENAI_TTS_MODEL,
-      voice }),
+    stt: new google.beta.GeminiSTT({ apiKey: config.GOOGLE_API_KEY, model: companionRecord.voiceConfig.sttModel ?? config.GEMINI_STT_MODEL }),
+    llm: new google.LLM({ apiKey: config.GOOGLE_API_KEY, model: geminiModel }),
+    tts: new google.beta.TTS({ apiKey: config.GOOGLE_API_KEY, model: companionRecord.voiceConfig.ttsModel ?? config.GEMINI_TTS_MODEL,
+      voiceName: voice }),
   });
   return { agent, session };
 }

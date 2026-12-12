@@ -23,6 +23,32 @@ export const users = pgTable("users", {
     .$onUpdate(() => new Date()),
 });
 
+export const authRefreshFamily = pgTable("auth_refresh_family", {
+  id: uuid("id").defaultRandom().primaryKey(),
+  userId: uuid("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  revokedAt: timestamp("revoked_at"),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+}, (table) => [index("auth_refresh_family_user_id_idx").on(table.userId)]);
+
+export const authRefreshToken = pgTable("auth_refresh_token", {
+  id: uuid("id").primaryKey(),
+  familyId: uuid("family_id").notNull().references(() => authRefreshFamily.id, { onDelete: "cascade" }),
+  expiresAt: timestamp("expires_at").notNull(),
+  consumedAt: timestamp("consumed_at"),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+}, (table) => [index("auth_refresh_token_family_id_idx").on(table.familyId)]);
+
+export const oauthIdentity = pgTable("oauth_identity", {
+  id: uuid("id").defaultRandom().primaryKey(),
+  userId: uuid("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  provider: varchar("provider", { length: 30 }).notNull(),
+  providerAccountId: varchar("provider_account_id", { length: 255 }).notNull(),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+}, (table) => [
+  uniqueIndex("oauth_identity_provider_account_idx").on(table.provider, table.providerAccountId),
+  index("oauth_identity_user_id_idx").on(table.userId),
+]);
+
 export const conversationStatus = pgEnum("conversation_status", [
   "ACTIVE",
   "COMPLETED",
@@ -188,6 +214,7 @@ export const agentJob = pgTable("agent_job", {
   companionId: uuid("companion_id").notNull().references(() => companion.id),
   status: agentJobStatus("status").default("PENDING").notNull(),
   error: text("error"),
+  attempts: integer("attempts").default(0).notNull(),
   leaseExpiresAt: timestamp("lease_expires_at"),
   createdAt: timestamp("created_at").defaultNow().notNull(),
   updatedAt: timestamp("updated_at").defaultNow().notNull().$onUpdate(() => new Date()),
