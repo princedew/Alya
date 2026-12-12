@@ -1,0 +1,16 @@
+apiVersion: 1
+contactPoints:
+  - orgId: 1
+    name: Voice Agent email
+    receivers:
+      - uid: voice_agent_email
+        type: email
+        settings:
+          addresses: $GRAFANA_ALERT_EMAIL
+policies:
+  - orgId: 1
+    receiver: Voice Agent email
+    group_by: [alertname, service]
+    group_wait: 1m
+    group_interval: 10m
+    repeat_interval: 4h
